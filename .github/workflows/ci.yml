@@ -23,6 +23,9 @@ jobs:
         working-directory: build
         run: make -j2
 
+      - name: Check array equality
+        run: build/bin/btorsim -c test/tests/arrayeq.btor2 test/tests/arrayeq.wit
+
       - name: Install
         working-directory: build
         run: make install

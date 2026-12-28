@@ -12,6 +12,7 @@
 #include "btorsimam.h"
 
 #include <cassert>
+#include <limits>
 
 #include "btorsimhelpers.h"
 
@@ -148,25 +149,24 @@ data_is_subset (const BtorSimArrayModel& self, const BtorSimArrayModel& other)
 bool
 BtorSimArrayModel::operator== (const BtorSimArrayModel& other) const
 {
-  if (data.size () != ((size_t) 1) << index_width)
-  // if all elements were accessed, init values are irrelevant,
-  // otherwise they must match
+  bool same_init;
+  if (const_init && other.const_init)
+    same_init = !btorsim_bv_compare (const_init, other.const_init);
+  else
+    same_init = !const_init && !other.const_init
+                && random_seed == other.random_seed;
+
+  // Different defaults matter only at indices accessed by neither array.
+  if (!same_init)
   {
-    if (!const_init != !other.const_init)
-      return false;  // one initialized but not the other
-    if (const_init)
-    {
-      if (btorsim_bv_compare (const_init, other.const_init) != 0) return false;
-    }
-    else
-    {
-      if (random_seed != other.random_seed) return false;
-      // when randomize mode is off, two unrelated uninitialized arrays will
-      // compare equal, but with randomize they may not. this is ok because
-      // both are within the behavior allowed by model and witness.
-    }
+    if (index_width >= std::numeric_limits<size_t>::digits) return false;
+    const size_t size = ((size_t) 1) << index_width;
+    size_t covered    = data.size ();
+    if (other.data.size () < size - covered) return false;
+    for (const auto& entry : other.data)
+      if (!data.count (entry.first)) ++covered;
+    if (covered != size) return false;
   }
-  // init values match; check accessed data is same
   return data_is_subset (*this, other) && data_is_subset (other, *this);
 }
 
